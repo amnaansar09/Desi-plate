@@ -11,15 +11,23 @@ Everything lives in one file, `index.html`. Open it in any browser; no build ste
 - **43 dishes** calculated from full-pot recipes, counting oil, ghee and meat fat. Standard servings: rice 200 g, chicken and meat 150 g, other dishes 200 g, breads and drinks per piece or cup.
 - **Today at a glance:** calorie and macro rings, room left on sodium, saturated fat, sugar and cholesterol, and where the day's calories came from.
 - **Daily habits:** water glasses with in-page reminders, step count with steps left, and intermittent fasting timers (16:8, 14:10, 18:6, 20:4, OMAD, roza, 5:2).
-- **Barcodes:** decodes a barcode photo or a typed number and saves packaged products you enter from their label.
+- **Plate photos:** take a photo with the live camera or upload one; Claude names each dish, estimates the grams, and you confirm before anything is logged.
+- **Barcodes:** scan live with the camera, upload a photo, or type the number. Products are looked up in [Open Food Facts](https://world.openfoodfacts.org); anything not listed is saved once from its nutrition label (photographed or typed).
+
+## Photo reading setup
+
+Reading plate photos and nutrition labels uses Claude.
+
+- **Inside Claude (as a Claude artifact):** works with your Claude account. Nothing to set up.
+- **Anywhere else (GitHub Pages, a local file):** open **Dishes → Photo reading setup** and paste your own Anthropic API key from console.anthropic.com → Settings → API keys. Set a monthly spend limit there; each photo costs roughly 2–5 US cents.
+
+The key is saved only in that browser's local storage and is sent only to Anthropic. **Never commit an API key to this repository.**
+
+The camera needs the page to be served over HTTPS (GitHub Pages is) and your permission when the browser asks.
 
 ## Where data is kept
 
-Your goal, today's plate, water, steps and saved products are stored in the browser's local storage only. Nothing is sent to a server.
-
-## Claude features
-
-Plate-photo recognition and nutrition-label reading use Claude and work only when the page is opened as a Claude artifact. Opened directly from GitHub or a local file, those two buttons explain that photo reading isn't available, and everything else works.
+Your goal, today's plate, water, steps and saved products are stored in the browser's local storage only. Photos go to Anthropic only when you ask for one to be read, and barcode numbers go to Open Food Facts for lookup.
 
 ## Accuracy
 

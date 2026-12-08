@@ -1,10 +1,11 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Desi Plate</title>
+<meta name="claude:search" content="A calorie, macro and micronutrient counter for Pakistani and Indian food such as biryani, nihari, karahi and broast. People set a goal and health conditions, see BMI, BMR and daily targets, log dishes, scan plate photos or barcodes, and track water, steps and intermittent fasting. Green dashboard with calorie and macro rings. Also a diet tracker, nutrition calculator or food diary.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -257,6 +258,12 @@ td.active,th.active{background:var(--accent-soft)}
 .toast .btn{background:transparent;color:inherit;border-color:color-mix(in srgb,var(--bg) 35%,transparent)}
 .toast .btn.primary{background:var(--water);border-color:var(--water);color:#fff}
 
+.cam{position:fixed;inset:0;z-index:30;background:rgb(0 0 0 / .72);display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.cam-box{background:var(--surface);color:var(--ink);border-radius:14px;padding:14px;width:min(640px,100%);display:grid;gap:10px;max-height:100%;overflow:auto}
+.cam-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.cam-view{position:relative;border-radius:10px;overflow:hidden;background:#000}
+.cam-view video{display:block;width:100%;max-height:62vh;object-fit:cover}
+.cam-guide{position:absolute;left:12%;right:12%;top:38%;bottom:38%;border:3px solid var(--saffron);border-radius:8px;box-shadow:0 0 0 9999px rgb(0 0 0 / .35)}
 .method{font-size:13.5px;color:var(--muted);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
 .method h3{font-size:15px;color:var(--ink);margin-bottom:4px}
 .method p{margin:0}
@@ -516,15 +523,24 @@ footer{padding-block:20px 40px;font-size:12.5px;color:var(--muted)}
       <div class="panel tool">
         <h3>Scan your plate</h3>
         <p class="hint" style="margin:0">Take or upload a photo of your meal. Claude names each dish, estimates the grams, and you confirm before anything is logged.</p>
-        <label class="drop" id="plateDrop"><input type="file" id="plateFile" accept="image/*" capture="environment">Take or choose a photo of your plate</label>
+        <div class="btns"><button type="button" class="btn primary" id="plateCam">Take a photo</button><label class="drop" id="plateDrop" style="flex:1 1 200px"><input type="file" id="plateFile" accept="image/*">Upload a photo of your plate</label></div>
         <div id="plateOut"></div>
       </div>
       <div class="panel tool">
         <h3>Scan a packaged food</h3>
-        <p class="hint" style="margin:0">Photograph the barcode, or type its number. New products are saved here after you read in the nutrition label once.</p>
-        <label class="drop" id="bcDrop"><input type="file" id="bcFile" accept="image/*" capture="environment">Take or choose a photo of the barcode</label>
+        <p class="hint" style="margin:0">Point your camera at the barcode, upload a photo of it, or type the number. Products are looked up in Open Food Facts; one that isn’t listed is saved once from its nutrition label.</p>
+        <div class="btns"><button type="button" class="btn primary" id="bcCam">Scan with camera</button><label class="drop" id="bcDrop" style="flex:1 1 200px"><input type="file" id="bcFile" accept="image/*">Upload a barcode photo</label></div>
         <div class="btns"><span class="inp" style="flex:1 1 180px"><input id="bcIn" type="text" inputmode="numeric" placeholder="Barcode number, e.g. 8961014…" aria-label="Barcode number"></span><button type="button" class="btn primary" id="bcGo">Look up</button></div>
         <div id="bcOut"></div>
+      </div>
+    </div>
+    <div class="panel tool" id="ai" style="margin-bottom:20px">
+      <div class="sec-head" style="margin:0"><h3>Photo reading setup</h3><span class="chip" id="aiChip"></span></div>
+      <p class="hint" style="margin:0" id="aiMode"></p>
+      <div class="field" id="aiKeyBox">
+        <label class="hint" for="aiKey">Your Anthropic API key</label>
+        <div class="btns"><span class="inp" style="flex:1 1 260px"><input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></span><button type="button" class="btn primary" id="aiSave">Save key</button><button type="button" class="btn" id="aiForget">Remove key</button></div>
+        <span class="hint">Get a key at console.anthropic.com → Settings → API keys, and set a monthly spend limit there. The key is kept only in this browser on this device and is sent only to Anthropic. Never put it in your GitHub files. Each photo costs roughly 2–5 US cents.</span>
       </div>
     </div>
     <div class="lib">
@@ -563,6 +579,14 @@ footer{padding-block:20px 40px;font-size:12.5px;color:var(--muted)}
 </div>
 
 <div class="toast" id="toast" hidden role="status"></div>
+<div class="cam" id="cam" hidden role="dialog" aria-modal="true" aria-labelledby="camTitle">
+  <div class="cam-box">
+    <div class="cam-head"><b id="camTitle">Camera</b><button type="button" class="x" id="camClose" aria-label="Close camera">×</button></div>
+    <div class="cam-view"><video id="camVideo" playsinline muted></video><div class="cam-guide" id="camGuide" hidden></div></div>
+    <div class="status" id="camMsg"></div>
+    <div class="btns"><button type="button" class="btn primary" id="camShot">Take photo</button><button type="button" class="btn" id="camFlip">Switch camera</button><button type="button" class="btn" id="camCancel">Cancel</button></div>
+  </div>
+</div>
 
 <script>
 // value order per 100 g: kcal, protein, carbs, fat, satfat, fibre, sugars, sodium, cholesterol, potassium, calcium, iron, zinc, magnesium, B12, vitA, vitC
@@ -995,7 +1019,119 @@ function getSample(){if(!samplePromise)samplePromise=(window.claude&&window.clau
 let canImages=null;
 async function imagesOK(){if(canImages!==null)return canImages;const s=await getSample();if(!s){canImages=false;return false;}const l=await s.limits().catch(()=>null);canImages=!!(l&&l.images);return canImages;}
 const ERR={not_granted:'Claude was not allowed for this page, so photos cannot be read. You can still add dishes by hand.',sampling_disabled:'Claude is not available on this account, so photos cannot be read.',images_unavailable:'Photos cannot be sent to Claude from this view. Add dishes by hand instead.',image_rejected:'That image could not be read. Try a JPG or PNG under 20 MB.',rate_limited:'Too many requests right now. Wait a minute and try again.',refused:'Claude could not read that photo. Try a clearer one.',invalid_json:'The answer came back in the wrong format. Try again.',session_expired:'Sign in again to use photo reading.'};
+Object.assign(ERR,{no_key:'Add your Anthropic API key under Photo reading setup first.',bad_key:'Anthropic rejected the API key. Check it under Photo reading setup.',no_credit:'Your Anthropic account is out of credit. Add credit at console.anthropic.com.',network:'Could not reach Anthropic. Check your internet connection and try again.',sdk_load:'The photo reader could not load. Check your connection and try again.',bad_request:'Anthropic could not process that photo. Try a different one.'});
 const errText=e=>ERR[e&&e.code]||'Something went wrong reading the photo. Try again.';
+
+// ---------- photo reading: Claude inside an artifact, or the viewer's own API key elsewhere ----------
+const KEY_STORE='desiPlate.anthropicKey';
+function getKey(){try{return localStorage.getItem(KEY_STORE)||'';}catch(e){return '';}}
+function setKey(k){try{k?localStorage.setItem(KEY_STORE,k):localStorage.removeItem(KEY_STORE);}catch(e){}}
+async function aiReady(){return (await imagesOK())||!!getKey();}
+let sdkP=null;
+function loadSDK(){if(!sdkP)sdkP=import('https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.13.0/+esm').catch(()=>{sdkP=null;throw {code:'sdk_load'};});return sdkP;}
+async function toJpegB64(file){
+  const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});
+  const s=Math.min(1,1568/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');
+  c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',0.85).split(',')[1];
+}
+async function aiJson(prompt,file,signal){
+  if(await imagesOK()){const s=await getSample();return s.json(prompt,{images:[file],signal});}
+  const key=getKey();if(!key)throw {code:'no_key'};
+  const Anthropic=(await loadSDK()).default;
+  const data=await toJpegB64(file);
+  const client=new Anthropic({apiKey:key,dangerouslyAllowBrowser:true});
+  let resp;
+  try{
+    resp=await client.beta.messages.create({
+      model:'claude-opus-5-5',max_tokens:16000,output_config:{effort:'medium'},
+      betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
+      messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data}},{type:'text',text:prompt+'\n\nReply with only the JSON value, no other text.'}]}]
+    },{signal});
+  }catch(e){
+    if(signal&&signal.aborted)throw {code:'cancelled'};
+    if(e instanceof Anthropic.AuthenticationError||e instanceof Anthropic.PermissionDeniedError)throw {code:'bad_key'};
+    if(e instanceof Anthropic.RateLimitError)throw {code:'rate_limited'};
+    if(e instanceof Anthropic.BadRequestError)throw {code:/credit/i.test(e.message||'')?'no_credit':'bad_request'};
+    if(e instanceof Anthropic.APIConnectionError)throw {code:'network'};
+    throw {code:'upstream_error'};
+  }
+  if(resp.stop_reason==='refusal')throw {code:'refused'};
+  const text=resp.content.filter(b=>b.type==='text').map(b=>b.text).join('');
+  const a=text.indexOf('{'),b=text.lastIndexOf('}');
+  if(a<0||b<a)throw {code:'invalid_json'};
+  try{return JSON.parse(text.slice(a,b+1));}catch(e){throw {code:'invalid_json'};}
+}
+async function renderAi(){
+  const inClaude=await imagesOK(),k=getKey();
+  $('aiChip').textContent=inClaude||k?'Ready':'Not set up';
+  $('aiChip').className='chip '+(inClaude||k?'c-good':'c-warn');
+  $('aiMode').textContent=inClaude?'You are using Desi Plate inside Claude, so photos are read with your Claude account. No API key is needed here.'
+    :k?`Photos are read by Claude using your own API key (ending …${k.slice(-4)}).`
+    :'Outside Claude (for example on GitHub Pages), reading plate photos and nutrition labels needs your own Anthropic API key. Barcode lookup, the camera and everything else work without one.';
+  $('aiKeyBox').hidden=inClaude;
+}
+$('aiSave').onclick=()=>{const v=$('aiKey').value.trim();if(!/^sk-ant-/.test(v)){$('aiMode').textContent='That does not look like an Anthropic API key. Keys start with “sk-ant-”.';return;}setKey(v);$('aiKey').value='';renderAi();};
+$('aiForget').onclick=()=>{setKey('');$('aiKey').value='';renderAi();};
+
+// ---------- live camera ----------
+let camStream=null,camMode=null,camCb=null,camFacing='environment',camLoop=null,camTitle='';
+async function openCamera(mode,title,cb){
+  camMode=mode;camCb=cb;camTitle=title;
+  $('camTitle').textContent=title;$('cam').hidden=false;$('camShot').hidden=mode!=='photo';$('camGuide').hidden=mode!=='barcode';
+  $('camMsg').textContent='Starting the camera…';
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('nocam');
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:camFacing},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    if($('cam').hidden){camStream.getTracks().forEach(t=>t.stop());camStream=null;return;}
+    const v=$('camVideo');v.srcObject=camStream;await v.play();
+    $('camMsg').textContent=mode==='photo'?'Fit the food in the frame from slightly above, then tap Take photo.':'Hold the barcode inside the box. It scans by itself.';
+    if(mode==='barcode')startBarcodeLoop();
+  }catch(e){
+    $('camMsg').textContent='The camera could not start. Allow camera access for this site in your browser, or close this and upload a photo instead.';
+  }
+}
+function closeCamera(){clearTimeout(camLoop);camLoop=null;if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}$('camVideo').srcObject=null;$('cam').hidden=true;}
+$('camClose').onclick=closeCamera;$('camCancel').onclick=closeCamera;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('cam').hidden)closeCamera();});
+$('camShot').onclick=()=>{const v=$('camVideo');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+  const cb=camCb;c.toBlob(b=>{closeCamera();if(b&&cb)cb(new File([b],'photo.jpg',{type:'image/jpeg'}));},'image/jpeg',0.9);};
+$('camFlip').onclick=()=>{camFacing=camFacing==='environment'?'user':'environment';const m=camMode,t=camTitle,cb=camCb;closeCamera();openCamera(m,t,cb);};
+async function startBarcodeLoop(){
+  const v=$('camVideo');let det=null,Z=null,reader=null;
+  if('BarcodeDetector' in window){try{const fm=await BarcodeDetector.getSupportedFormats();if(fm&&fm.length)det=new BarcodeDetector({formats:fm.filter(f=>['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf'].includes(f))});}catch(e){det=null;}}
+  if(!det){try{Z=await loadZXing();reader=new Z.MultiFormatReader();}catch(e){$('camMsg').textContent='The barcode reader could not load. Close this and type the number instead.';return;}}
+  const c=document.createElement('canvas'),ctx=c.getContext('2d',{willReadFrequently:true});
+  const tick=async()=>{
+    if(!camStream)return;
+    let code=null;
+    try{
+      if(det){const r=await det.detect(v);if(r&&r[0])code=r[0].rawValue;}
+      else if(v.videoWidth){
+        const w=Math.min(1280,v.videoWidth),h=Math.round(v.videoHeight*w/v.videoWidth);c.width=w;c.height=h;ctx.drawImage(v,0,0,w,h);
+        try{code=reader.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c)))).getText();}catch(e){}
+      }
+    }catch(e){}
+    if(code&&camStream){closeCamera();$('bcIn').value=code;lookup(code);return;}
+    camLoop=setTimeout(tick,200);
+  };
+  tick();
+}
+
+// ---------- Open Food Facts ----------
+async function offLookup(code){
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),9000);
+  try{
+    const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,brands,serving_quantity,nutriments`,{signal:ctl.signal});
+    if(!r.ok)return {missing:true};
+    const d=await r.json();if(!d||d.status!==1||!d.product)return {missing:true};
+    const p=d.product,n=p.nutriments||{},g=k=>{const v=+n[k];return isFinite(v)&&v>=0?v:0;};
+    let kcal=g('energy-kcal_100g');if(!kcal&&g('energy_100g'))kcal=g('energy_100g')/4.184;
+    if(!kcal)return {missing:true};
+    const name=[p.brands&&String(p.brands).split(',')[0].trim(),p.product_name].filter(Boolean).join(' ').slice(0,60)||`Product ${code}`;
+    return {name,serving:+p.serving_quantity>0?+p.serving_quantity:100,per:{k:kcal,p:g('proteins_100g'),c:g('carbohydrates_100g'),sg:g('sugars_100g'),f:g('fat_100g'),sf:g('saturated-fat_100g'),fb:g('fiber_100g'),na:g('sodium_100g')*1000,ch:g('cholesterol_100g')*1000,ca:g('calcium_100g')*1000,fe:g('iron_100g')*1000,K:g('potassium_100g')*1000}};
+  }catch(e){return {blocked:true};}finally{clearTimeout(t);}
+}
 function bindDrop(dropId,fileId,handler){
   const d=$(dropId),fi=$(fileId);
   fi.addEventListener('change',()=>{if(fi.files[0])handler(fi.files[0]);fi.value='';});
@@ -1006,12 +1142,11 @@ function bindDrop(dropId,fileId,handler){
 
 // plate photo
 let plateCtl=null,plateRes=null,plateUrl=null;
-bindDrop('plateDrop','plateFile',async file=>{
+async function readPlate(file){
   if(plateUrl)URL.revokeObjectURL(plateUrl);plateUrl=URL.createObjectURL(file);
   const out=$('plateOut');
-  out.innerHTML=`<div class="thumb"><img src="${plateUrl}" alt="Your plate"><div class="status" id="plateStatus">Reading your plate…</div></div>`;
-  if(!(await imagesOK())){$('plateStatus').textContent='Photo reading needs Claude, which is not available in this view. Add the dishes from the list below instead.';return;}
-  const s=await getSample();
+  out.innerHTML=`<div class="thumb"><img src="${plateUrl}" alt="Your plate"><div class="status" id="plateStatus">Reading your plate… this takes up to a minute.</div></div>`;
+  if(!(await aiReady())){$('plateStatus').innerHTML='To read photos here, add your Anthropic API key under <a href="#ai">Photo reading setup</a>. You can still add dishes from the list below.';return;}
   plateCtl?.abort();plateCtl=new AbortController();
   const list=F.map(f=>`${f.id} | ${f.n} | 1 serving = ${f.unit}, ${f.g} g`).join('\n');
   const prompt=`You estimate food portions for a Pakistani/Indian calorie counter. The image is a photo of a meal.
@@ -1024,13 +1159,16 @@ Reply with only JSON in this shape:
 {"items":[{"id":"cb","grams":250,"seen":"short description of what you saw","confidence":"high"}],"other":[{"name":"Fruit chaat","grams":150,"kcal":120,"protein":2,"carbs":28,"fat":1}],"note":"one short sentence, e.g. portion uncertainty"}
 Use only ids from the list in "items". If the photo shows no food, return empty arrays and say so in "note".`;
   try{
-    const v=await s.json(prompt,{images:[file],signal:plateCtl.signal});
+    const v=await aiJson(prompt,file,plateCtl.signal);
     const items=(Array.isArray(v&&v.items)?v.items:[]).filter(x=>byId[x&&x.id]).map(x=>({id:x.id,g:clamp(Math.round(+x.grams||byId[x.id].g),5,2000),seen:String(x.seen||'').slice(0,120),conf:String(x.confidence||'').slice(0,10),on:true}));
     const other=(Array.isArray(v&&v.other)?v.other:[]).filter(x=>x&&x.name).slice(0,8).map(x=>({name:String(x.name).slice(0,60),g:clamp(Math.round(+x.grams||100),5,2000),kcal:Math.max(0,+x.kcal||0),p:Math.max(0,+x.protein||0),c:Math.max(0,+x.carbs||0),f:Math.max(0,+x.fat||0),on:true}));
     plateRes={items,other,note:String((v&&v.note)||'').slice(0,200)};
     renderPlateRes();
   }catch(e){if(e&&e.code==='cancelled')return;const st=$('plateStatus');if(st)st.textContent=errText(e);}
-});
+}
+bindDrop('plateDrop','plateFile',readPlate);
+$('plateCam').onclick=()=>openCamera('photo','Photograph your plate',readPlate);
+$('bcCam').onclick=()=>openCamera('barcode','Scan a barcode',null);
 function renderPlateRes(){
   const r=plateRes,out=$('plateOut');
   const rows=[...r.items.map((x,i)=>{const f=byId[x.id];const k=nut(f,x.g).k;
@@ -1070,31 +1208,41 @@ bindDrop('bcDrop','bcFile',async file=>{
 });
 $('bcGo').onclick=()=>{const c=$('bcIn').value.replace(/\D/g,'');if(c.length<6){$('bcOut').innerHTML='<div class="status">Type the full number printed under the barcode (usually 8 or 13 digits).</div>';return;}lookup(c);};
 $('bcIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('bcGo').click();});
-function lookup(code){
+async function lookup(code){
   const id='bc_'+code,f=S.extra[id];
   if(f){$('bcOut').innerHTML=`<div class="status">Found <b>${esc(f.n)}</b>, ${r0(nut(f,f.g).k)} kcal per ${r0(f.g)} g serving.</div>`;S.cat='all';renderCats();selectFood(id);if(window.innerWidth<=900)$('detail').scrollIntoView({behavior:'smooth'});return;}
-  labelForm(code,{});
+  $('bcOut').innerHTML=`<div class="status">Looking up ${esc(code)} in Open Food Facts…</div>`;
+  const r=await offLookup(code);
+  if(r&&r.per){
+    const fo={id,code,n:r.name,u:'',cat:'pack',g:clamp(r.serving,1,2000),unit:'1 serving',oil:0,per:r.per};fixFood(fo);
+    S.extra[id]=fo;save();S.cat='pack';renderCats();selectFood(id);
+    $('bcOut').innerHTML=`<div class="status">Found <b>${esc(fo.n)}</b> in Open Food Facts: ${r0(fo.per.k)} kcal per 100 g. Check it against the pack; it is now saved here.</div>`;
+    if(window.innerWidth<=900)$('detail').scrollIntoView({behavior:'smooth'});return;
+  }
+  labelForm(code,{},r&&r.blocked?`Barcode <b>${esc(code)}</b>: the online product lookup isn’t reachable from here. Read its nutrition label once and it is saved.`:`Barcode <b>${esc(code)}</b> isn’t in Open Food Facts yet. Read its nutrition label once and it is saved here.`);
 }
 const LBL=[['name','Product name','text'],['serving','Serving size (g or ml)','number'],['k','Energy (kcal)','number'],['p','Protein (g)','number'],['c','Carbohydrate (g)','number'],['sg','of which sugars (g)','number'],['f','Fat (g)','number'],['sf','Saturated fat (g)','number'],['fb','Fibre (g)','number'],['na','Sodium (mg)','number'],['ch','Cholesterol (mg)','number'],['ca','Calcium (mg)','number'],['fe','Iron (mg)','number']];
 let labelCtl=null;
 function labelForm(code,vals,msg){
   $('bcOut').innerHTML=`<div class="status">${msg||`Barcode <b>${esc(code)}</b> is new. Read its nutrition label once and it is saved here.`}</div>
-    <label class="drop" style="margin-top:10px"><input type="file" id="lblFile" accept="image/*" capture="environment">Photo of the nutrition label</label>
+    <div class="btns" style="margin-top:10px"><button type="button" class="btn primary" id="lblCam">Photograph the label</button><label class="drop" style="flex:1 1 180px"><input type="file" id="lblFile" accept="image/*">Upload a label photo</label></div>
     <div class="hint" style="margin:10px 0 6px">Or type the values. Use the label’s per 100 g column.</div>
     <div class="lblgrid">${LBL.map(([k,l,t])=>`<label${k==='name'?' style="grid-column:1/-1"':''}>${l}<input class="sel" type="${t}" ${t==='number'?'min="0" step="any" inputmode="decimal"':''} id="lb_${k}" value="${esc(vals[k]??'')}"></label>`).join('')}</div>
     <div class="btns" style="margin-top:10px"><button type="button" class="btn primary" id="lblSave">Save product</button></div>`;
   const fi=$('lblFile');
-  fi.onchange=async()=>{const file=fi.files[0];if(!file)return;
-    if(!(await imagesOK())){labelForm(code,readLbl(),'Label reading needs Claude, which is not available in this view. Type the values instead.');return;}
+  const readLabel=async file=>{if(!file)return;
+    if(!(await aiReady())){labelForm(code,readLbl(),'Reading labels from photos needs your Anthropic API key (see Photo reading setup below). You can type the values instead.');return;}
     const st=$('bcOut').querySelector('.status');st.textContent='Reading the label…';
     labelCtl?.abort();labelCtl=new AbortController();
-    try{const s=await getSample();
-      const v=await s.json(`The image is a nutrition facts label from a packaged food or drink (it may be in English and/or Urdu). Read it and convert every value to PER 100 g (or per 100 ml). If the label only gives per-serving values, divide by the serving size and multiply by 100. If it lists salt instead of sodium, sodium_mg = salt_g × 400. If energy is only in kJ, kcal = kJ ÷ 4.184. Use null for anything not on the label.
-Reply with only JSON: {"name":"product name if visible, else null","serving_g":30,"per100":{"kcal":0,"protein_g":0,"carbs_g":0,"sugars_g":0,"fat_g":0,"satfat_g":0,"fibre_g":0,"sodium_mg":0,"cholesterol_mg":0,"calcium_mg":0,"iron_mg":0}}`,{images:[file],signal:labelCtl.signal});
+    try{
+      const v=await aiJson(`The image is a nutrition facts label from a packaged food or drink (it may be in English and/or Urdu). Read it and convert every value to PER 100 g (or per 100 ml). If the label only gives per-serving values, divide by the serving size and multiply by 100. If it lists salt instead of sodium, sodium_mg = salt_g × 400. If energy is only in kJ, kcal = kJ ÷ 4.184. Use null for anything not on the label.
+Reply with only JSON: {"name":"product name if visible, else null","serving_g":30,"per100":{"kcal":0,"protein_g":0,"carbs_g":0,"sugars_g":0,"fat_g":0,"satfat_g":0,"fibre_g":0,"sodium_mg":0,"cholesterol_mg":0,"calcium_mg":0,"iron_mg":0}}`,file,labelCtl.signal);
       const p=(v&&v.per100)||{},num=x=>x==null||isNaN(+x)?'':Math.round(+x*10)/10;
       labelForm(code,{name:v&&v.name?String(v.name).slice(0,60):'',serving:num(v&&v.serving_g),k:num(p.kcal),p:num(p.protein_g),c:num(p.carbs_g),sg:num(p.sugars_g),f:num(p.fat_g),sf:num(p.satfat_g),fb:num(p.fibre_g),na:num(p.sodium_mg),ch:num(p.cholesterol_mg),ca:num(p.calcium_mg),fe:num(p.iron_mg)},'Label read. Check the numbers against the pack, then save.');
     }catch(e){if(e&&e.code==='cancelled')return;labelForm(code,readLbl(),errText(e));}
   };
+  fi.onchange=()=>readLabel(fi.files[0]);
+  $('lblCam').onclick=()=>openCamera('photo','Photograph the nutrition label',readLabel);
   $('lblSave').onclick=()=>{const v=readLbl();
     if(!v.name||!(+v.k>0)){$('bcOut').querySelector('.status').textContent='Add at least a product name and the energy (kcal) per 100 g.';return;}
     const id='bc_'+code,fo={id,code,n:v.name.slice(0,60),u:'',cat:'pack',g:clamp(+v.serving||100,1,2000),unit:'1 serving',oil:0,per:{}};
@@ -1192,7 +1340,7 @@ function renderAll(){R=compute(S.pf);renderProfile(R);renderWater();renderSteps(
 fillForm();renderCats();renderAll();
 setInterval(()=>{rollDay();if(S.pf.fast.on)renderFast();checkReminder();},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){rollDay();renderFast();checkReminder();}});
-getSample();
+getSample();renderAi();imagesOK().then(renderAi);
 </script>
 
 </body>
